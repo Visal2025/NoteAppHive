@@ -1,169 +1,257 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 
-class Noteapp extends StatefulWidget {
-  const Noteapp({super.key});
+class NoteScreen extends StatefulWidget {
+  const NoteScreen({super.key});
 
   @override
-  State<Noteapp> createState() => _NoteappState();
+  State<NoteScreen> createState() => _NoteScreenState();
 }
 
-class _NoteappState extends State<Noteapp> {
+class _NoteScreenState extends State<NoteScreen> {
+  TextEditingController titleController = TextEditingController();
+  TextEditingController categoryController = TextEditingController();
+  TextEditingController descriptionController = TextEditingController();
+  TextEditingController dateController = TextEditingController();
 
-TextEditingController titlecontroller=TextEditingController();
-TextEditingController categorycontroller=TextEditingController();
-TextEditingController descriptioncontroller=TextEditingController();
-TextEditingController datecontroller=TextEditingController();
+  List<Map<String, String>> notes = [];
 
+  late Box box;
 
-List<Map<String,String>> notes=[];
+  int? editingIndex;
 
-late Box box;
-
-void addNotes(){
-  setState(() {
-    notes.add({
-      'title':titlecontroller.text,
-      'category':categorycontroller.text,
-      'description':descriptioncontroller.text,
-      'date':datecontroller.text
-    });
-  });
-
-  print(notes);
-
-  titlecontroller.clear();
-  categorycontroller.clear();
-  descriptioncontroller.clear();
-  datecontroller.clear();
-  Navigator.pop(context);
-
-  saveNotes();
-}
-
-void initState(){
-  super.initState();
-  openBox();
-}
-
-openBox()async{
-box=await Hive.box('mybox');
-loadNotes();
-}
-
-
-void loadNotes(){
-  List<Map<String,String>>? notesItems=box.get("notes")?.cast<String>();
-  if(notesItems !=null){
+  void addNotes() {
     setState(() {
-      notes=List<Map<String,String>>.from(notesItems);
+      notes.add({
+        'title': titleController.text,
+        'category': categoryController.text,
+        'description': descriptionController.text,
+        'date': dateController.text
+      });
+    });
+
+    saveNotes();
+    print(notes);
+
+    clearControllers();
+    Navigator.pop(context);
+  }
+
+  void deleteNotes(int index) {
+    setState(() {
+      notes.removeAt(index);
+    });
+    saveNotes();
+  }
+
+  void editnotes(int index) {
+    editingIndex = index;
+
+    titleController.text = notes[index]['title'] ?? "";
+    categoryController.text = notes[index]["category"] ?? "";
+    descriptionController.text = notes[index]["description"] ?? "";
+    dateController.text = notes[index]["date"] ?? "";
+
+    showBottomSheetNote();
+  }
+
+  void initState() {
+    super.initState();
+    openBox();
+  }
+
+  openBox() async {
+    box = await Hive.box('mybox');
+    loadNotes();
+  }
+
+  void loadNotes() {
+    final storedNotes = box.get('notes');
+    if (storedNotes is List) {
+      setState(() {
+        notes = List<Map<String, String>>.from(
+            storedNotes.map((e) => Map<String, String>.from(e)));
+      });
+    }
+  }
+
+  void saveNotes() {
+    setState(() {
+      box.put('notes', notes.map((e) => Map<String, String>.from(e)).toList());
     });
   }
-}
 
-void saveNotes(){
-  setState(() {
-    box.put('notes', notes.map((e)=> Map<String, String>.from(e)).toList());
-  });
-}
+  void clearControllers() {
+    titleController.clear();
+    categoryController.clear();
+    descriptionController.clear();
+    dateController.clear();
+  }
+
+  void updateNotes() {
+    setState(() {
+      notes[editingIndex!] = ({
+        'title': titleController.text,
+        'category': categoryController.text,
+        'description': descriptionController.text,
+        'date': dateController.text,
+      });
+    });
+    saveNotes();
+    editingIndex = null;
+    clearControllers();
+    Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Note App"),backgroundColor: Colors.blue,centerTitle: true),
-
-      body: Expanded(child: GridView.builder(
-        itemCount: notes.length,
-        gridDelegate: 
-      SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2,crossAxisSpacing: 10,mainAxisSpacing: 10), 
-      itemBuilder: (context,index){
-        return Container(
-          decoration: BoxDecoration(
-            color: Colors.cyanAccent,
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Text(notes[index]['title']!,style: TextStyle(fontWeight: FontWeight.bold,fontSize: 20),
+      appBar: AppBar(
+        title: Text("NoteApp"),
+        backgroundColor: Colors.blue,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(15.0),
+        child: GridView.builder(
+            itemCount: notes.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10),
+            itemBuilder: (context, index) {
+              return Container(
+                decoration: BoxDecoration(
+                  color: Colors.blue,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(15.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            notes[index]['title']!,
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 18),
+                          ),
+                          Spacer(),
+                          IconButton(
+                              onPressed: () {
+                                editnotes(index);
+                              },
+                              icon: Icon(Icons.edit, color: Colors.white)),
+                          IconButton(
+                              onPressed: () {
+                                deleteNotes(index);
+                              },
+                              icon: Icon(
+                                Icons.delete,
+                                color: Colors.red,
+                              )),
+                        ],
+                      ),
+                      SizedBox(height: 15),
+                      Text(
+                        notes[index]['category']!,
+                        style: TextStyle(fontSize: 16),
+                      ),
+                      SizedBox(height: 15),
+                      Text(
+                        notes[index]['description']!,
+                        style: TextStyle(fontSize: 15),
+                      ),
+                      SizedBox(height: 15),
+                      Text(
+                        notes[index]['date']!,
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 20),
+                      ),
+                    ],
                   ),
-                
-              
-              Spacer(),
-              IconButton(onPressed: (){}, icon: Icon(Icons.edit),),
-              IconButton(onPressed: (){}, icon: Icon(Icons.delete,color: Colors.red,)),
-                ],
-              ),
-              SizedBox(height: 15),
-              Text(notes[index]['category']!,style: TextStyle(fontSize: 18)),
-              SizedBox(height: 15),
-              Text(notes[index]['description']!,style: TextStyle(fontSize: 18)),
-              SizedBox(height: 15),
-              Text(notes[index]['date']!,style: TextStyle(fontSize: 20,fontWeight: FontWeight.bold)),
-            ],
-            
-          ),
-        );
-      })),
-
-      floatingActionButton: FloatingActionButton(onPressed: (){
-        showBottomSheetNote();
-      },child: Text("+")),
-
-
+                ),
+              );
+            }),
+      ),
+      floatingActionButton: FloatingActionButton(
+          onPressed: () {
+            editingIndex = null;
+            clearControllers();
+            showBottomSheetNote();
+          },
+          child: Text("+")),
     );
   }
 
-  showBottomSheetNote(){
-    showModalBottomSheet(context: context, builder: (BuildContext context){
-      return Container(
-        child: Padding(
-          padding: const EdgeInsets.all(10.0),
-          child: Column(
-            children: [
-              
-              SizedBox(height: 10),
-              TextField(
-                controller: titlecontroller,
-                decoration: InputDecoration(labelText: "Title",
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)))),
-               
-               SizedBox(height: 10),
-              TextField(
-                controller: categorycontroller,
-                decoration: InputDecoration(labelText: "Category",
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)))),
-               
-               SizedBox(height: 10),
-              TextField(
-                controller: descriptioncontroller,
-                decoration: InputDecoration(labelText: "Description",
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)))),
-               
-               SizedBox(height: 10),
-              TextField(
-                controller: datecontroller,
-                decoration: InputDecoration(labelText: "Date",
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)))),
-              
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+  showBottomSheetNote() {
+    showModalBottomSheet(
+        context: context,
+        builder: (BuildContext context) {
+          return Container(
+            child: Padding(
+              padding: const EdgeInsets.all(10.0),
+              child: Column(
                 children: [
-                  ElevatedButton(onPressed: (){
-                    addNotes();
-                  }, child: Text("Add")),
-                  ElevatedButton(onPressed: (){
-                    Navigator.pop(context);
-                  }, 
-                  child: Text("cancel")),
+                  TextField(
+                    controller: titleController,
+                    decoration: InputDecoration(
+                        labelText: "Title",
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15))),
+                  ),
+                  SizedBox(height: 10),
+                  TextField(
+                    controller: categoryController,
+                    decoration: InputDecoration(
+                        labelText: "Category",
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15))),
+                  ),
+                  SizedBox(height: 10),
+                  TextField(
+                    controller: descriptionController,
+                    decoration: InputDecoration(
+                        labelText: "Description",
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15))),
+                  ),
+                  SizedBox(height: 10),
+                  TextField(
+                    controller: dateController,
+                    decoration: InputDecoration(
+                        labelText: "Date",
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15))),
+                  ),
+                  SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      ElevatedButton(
+                        onPressed: () {
+                          if (editingIndex == null) {
+                            addNotes();
+                          } else {
+                            updateNotes();
+                          }
+                        },
+                        child: Text(editingIndex == null ? "Add" : "Update"),
+                      ),
+                      SizedBox(width: 10),
+                      ElevatedButton(
+                        onPressed: () {
+                          editingIndex = null;
+                          clearControllers();
+                          Navigator.pop(context);
+                        },
+                        child: Text("Cancel"),
+                      ),
+                    ],
+                  )
                 ],
               ),
-              
-            ],
-          ),
-        ),
-      );
-    });
+            ),
+          );
+        });
   }
 }
